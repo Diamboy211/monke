@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>monke</title>
+	<style>
+		#diff
+		{
+			display: block;
+			font: 24px monospace;
+			margin: auto;
+			width: 25%;
+		}
+		#c
+		{
+			display: block;
+			margin: auto;
+			width: 50%;
+			aspect-ratio: 1;
+			border: 2px solid blue;
+		}
+		#lvlw
+		{
+			display: block;
+			text-align: center;
+			font: 24px monospace;
+			margin: auto;
+			width: 50%;
+		}
+	</style>
+</head>
+<body>
+	<div class="flex">
+		<button id="diff">ez modo</button>
+		<canvas id="c"></canvas>
+		<div id="lvlw">level <span id="lvl">1</span></div>
+	</div>
+</body>
+<script>
+
+function shuffle(arr)
+{
+	let l = arr.length;
+	for (let i = 0; i < l-1; i++)
+	{
+		let r = Math.floor(Math.random() * (l - i - 1)) + i + 1;
+		[arr[i], arr[r]] = [arr[r], arr[i]];
+	}
+	return arr;
+}
+
+function squares(level)
+{
+	return Math.floor(20 * level / (40 + level)) + 1;
+}
+
+let diff = 0;
+let playing = false;
+document.getElementById("diff").addEventListener("click", e =>
+{
+	if (playing) return;
+	diff = (diff + 1) % 2;
+	e.target.textContent = ["ez modo", "lunatic modo"][diff];
+});
+
+const div = 10;
+let interact = true;
+let results = false;
+let curr = [];
+let next_curr = [];
+let clicks = [];
+let clicked = 0;
+let level = 0;
+let anim_start = 0;
+let canvas = document.getElementById("c");
+let ctx = canvas.getContext("2d");
+
+function gen()
+{
+	curr = shuffle(Array.from(new Array(div*div), (e, i) => i)).slice(0, squares(level));
+	next_curr = shuffle(Array.from(new Array(div*div), (e, i) => i)).slice(0, squares(level));
+	clicks = [];
+}
+
+canvas.addEventListener("click", e =>
+{
+	if (!interact) return;
+	if (!playing)
+	{
+		playing = true;
+		level = 0;
+		gen();
+		interact = false;
+		results = false;
+		anim_start = Date.now();
+	}
+	else
+	{
+		let { x, y } = canvas.getBoundingClientRect();
+		let mx = e.x - x;
+		let my = e.y - y;
+		let bx = Math.floor(mx * div / canvas.width);
+		let by = Math.floor(my * div / canvas.height);
+		let idx = by * div + bx;
+		if (curr.includes(idx) && !clicks.includes(idx))
+			clicks.push(idx);
+		if (clicks.length == curr.length)
+		{
+			anim_start = Date.now();
+			results = true;
+			interact = false;
+		}
+	}
+});
+
+function anim()
+{
+	requestAnimationFrame(anim);
+	document.getElementById("lvl").textContent = 1 + level;
+	canvas.width = canvas.clientWidth;
+	canvas.height = canvas.clientHeight;
+	let elapsed = (Date.now() - anim_start) / 1000;
+	if (!playing)
+	{
+		ctx.fillStyle = "#fff";
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.font = `${canvas.width/4}px monospace`;
+		ctx.fillStyle = "#000";
+		ctx.fillText("play", canvas.width/2, canvas.height/2);
+		return;
+	}
+	switch (diff)
+	{
+	case 0:
+		ctx.fillStyle = "#fff";
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = "#000";
+		ctx.beginPath();
+		if (results)
+		{
+			for (let i = 0; i < clicks.length; i++)
+			{
+				let li = i ? clicks[i-1] : -1;
+				let x = clicks[i] % div;
+				let y = Math.floor(clicks[i] / div);
+				if (curr.indexOf(clicks[i]) > curr.indexOf(clicks[i-1])) ctx.fillStyle = "#0d0";
+				else ctx.fillStyle = "#d00";
+				ctx.fillRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.strokeRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.font = `${canvas.width/div/2}px monospace`;
+				ctx.fillStyle = "#000";
+				ctx.fillText(curr.indexOf(clicks[i])+1, (x+0.5)/div*canvas.width, (y+0.5)/div*canvas.height);
+			}
+			if (elapsed > 1)
+			{
+				let eq = true;
+				for (let i = 0; i < curr.length; i++)
+					eq = eq && curr[i] == clicks[i];
+				if (eq)
+				{
+					level++;
+					gen();
+					interact = false;
+					results = false;
+					anim_start = Date.now();
+				}
+				else
+				{
+					interact = true;
+					playing = false;
+				}
+			}
+		}
+		else for (let i = 0; i < curr.length; i++)
+		{
+			let x = curr[i] % div;
+			let y = Math.floor(curr[i] / div);
+			ctx.fillStyle = "#000";
+			if (elapsed <= 3) ctx.fillStyle = "#0d0";
+			else if (clicks.includes(curr[i])) ctx.fillStyle = "#0d0";
+			else ctx.fillStyle = "#d00";
+			ctx.fillRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+			ctx.strokeRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+			if (elapsed <= 3)
+			{
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.font = `${canvas.width/div/2}px monospace`;
+				ctx.fillStyle = "#000";
+				ctx.fillText(i+1, (x+0.5)/div*canvas.width, (y+0.5)/div*canvas.height);
+			}
+			else interact = true;
+		}
+		ctx.stroke();
+		break;
+	case 1:
+		ctx.fillStyle = "#fff";
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = "#000";
+		ctx.beginPath();
+		if (results)
+		{
+			for (let i = 0; i < clicks.length; i++)
+			{
+				let li = i ? clicks[i-1] : -1;
+				let x = clicks[i] % div;
+				let y = Math.floor(clicks[i] / div);
+				if (curr.indexOf(clicks[i]) > curr.indexOf(clicks[i-1])) ctx.fillStyle = "#0d0";
+				else ctx.fillStyle = "#d00";
+				ctx.fillRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.strokeRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.font = `${canvas.width/div/2}px monospace`;
+				ctx.fillStyle = "#000";
+				ctx.fillText(curr.indexOf(clicks[i])+1, (x+0.5)/div*canvas.width, (y+0.5)/div*canvas.height);
+			}
+			if (elapsed > 1)
+			{
+				let eq = true;
+				for (let i = 0; i < curr.length; i++)
+					eq = eq && curr[i] == clicks[i];
+				if (eq)
+				{
+					level++;
+					gen();
+					interact = false;
+					results = false;
+					anim_start = Date.now();
+				}
+				else
+				{
+					interact = true;
+					playing = false;
+				}
+			}
+		}
+		else if (elapsed <= 3)
+		{
+			for (let i = 0; i < next_curr.length; i++)
+			{
+				let x = next_curr[i] % div;
+				let y = Math.floor(next_curr[i] / div);
+				ctx.fillStyle = "#000";
+				ctx.fillStyle = "#0d0";
+				ctx.fillRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.strokeRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.font = `${canvas.width/div/2}px monospace`;
+				ctx.fillStyle = "#000";
+				ctx.fillText(i+1, (x+0.5)/div*canvas.width, (y+0.5)/div*canvas.height);
+			}
+		}
+		else if (elapsed <= 5)
+		{
+			for (let i = 0; i < next_curr.length; i++)
+			{
+				let x1 = next_curr[i] % div;
+				let y1 = Math.floor(next_curr[i] / div);
+				let x2 = curr[i] % div;
+				let y2 = Math.floor(curr[i] / div);
+				let t = ((-0.25 * elapsed + 3) * elapsed - 11.25) * elapsed + 13.5;
+				let x = x1 + (x2 - x1) * t;
+				let y = y1 + (y2 - y1) * t;
+				ctx.fillStyle = "#000";
+				ctx.fillStyle = "#0d0";
+				ctx.fillRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+				ctx.strokeRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+			}
+		}
+		else for (let i = 0; i < curr.length; i++)
+		{
+			interact = true;
+			let x = curr[i] % div;
+			let y = Math.floor(curr[i] / div);
+			ctx.fillStyle = "#000";
+			if (clicks.includes(curr[i])) ctx.fillStyle = "#0d0";
+			else ctx.fillStyle = "#d00";
+			ctx.fillRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+			ctx.strokeRect(x/div*canvas.width, y/div*canvas.height, canvas.width/div, canvas.height/div);
+		}
+		ctx.stroke();
+		break;
+	};
+}
+
+anim();
+
+</script>
+</html>
